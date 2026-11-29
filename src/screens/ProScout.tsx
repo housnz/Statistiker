@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db } from '../db';
 import { Draft, EMPTY, SHORT, draftFrom, needs, push, stepBack, token } from '../draft';
 import { Logo } from '../logo';
-import { Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, SetInfo, describeAction, effectOf, liveScore } from '../model';
+import { Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, SetInfo, describeAction, effectOf, liveScore, noTarget } from '../model';
 import { prefs } from '../prefs';
 import { expectedNext, replaySet, setterOf } from '../rally';
 import { go, team, toast, useLive, words } from '../state';
@@ -71,9 +71,10 @@ export function ProScout({ matchId }: { matchId: number }) {
   }, [d]);
 
   async function commit(x: Draft) {
-    const base = { playerId: x.playerId === 'opp' ? null : (x.playerId as number), element: x.element!, result: x.result!, pos: x.pos, to: x.to };
+    const bo = x.element === 'att' && x.result === 'K' && x.blockOut ? true : undefined;
+    const base = { playerId: x.playerId === 'opp' ? null : (x.playerId as number), element: x.element!, result: x.result!, pos: x.pos, to: bo ? undefined : x.to, bo };
     if (x.editId != null) {
-      await db.actions.update(x.editId, { ...base, pos: base.pos ?? undefined, to: base.to ?? undefined });
+      await db.actions.update(x.editId, { ...base, pos: base.pos ?? undefined, to: base.to ?? undefined, bo: base.bo });
       toast('Korrigiert');
     } else {
       const last = actions[actions.length - 1];
@@ -83,11 +84,12 @@ export function ProScout({ matchId }: { matchId: number }) {
   }
 
   const pickPlayer = (id: number) => setD({ ...d, auto: false, dirty: true, playerId: id, element: d.element === 'opp' ? null : d.element, result: d.element === 'opp' ? null : d.result, steps: d.element === 'opp' ? ['player'] : push(d.steps, 'player') });
-  const pickElement = (k: ElementKey) => setD({ ...d, auto: false, dirty: true, playerId: d.playerId === 'opp' ? null : d.playerId, element: k, result: null, pos: undefined, to: undefined, noZone: false, steps: push(d.playerId === 'opp' ? [] : d.steps, 'element', ['result', 'pos', 'to', 'noZone']) });
-  const pickResult = (r: string) => setD({ ...d, dirty: true, result: r, steps: push(d.steps, 'result') });
+  const pickElement = (k: ElementKey) => setD({ ...d, auto: false, dirty: true, playerId: d.playerId === 'opp' ? null : d.playerId, element: k, result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, steps: push(d.playerId === 'opp' ? [] : d.steps, 'element', ['result', 'pos', 'to', 'noZone', 'blockOut']) });
+  const pickResult = (r: string) => setD({ ...d, dirty: true, result: r, ...(r !== 'K' ? { blockOut: false } : {}), ...(noTarget(d.element, r) ? { to: undefined, noZone: false } : {}), steps: push(d.steps, 'result', r !== 'K' ? ['blockOut'] : []) });
+  const pickBlockOut = () => setD({ ...d, dirty: true, blockOut: true, noZone: false, to: undefined, steps: push(d.steps, 'blockOut', ['to', 'noZone']) });
   const pickPos = (z: number) => setD({ ...d, dirty: true, pos: z, steps: push(d.steps, 'pos') });
-  const pickTo = (z: number) => setD({ ...d, dirty: true, to: z, noZone: false, steps: push(d.steps, 'to', ['noZone']) });
-  const pickNoZone = () => setD({ ...d, dirty: true, noZone: true, to: undefined, steps: push(d.steps, 'noZone', ['to']) });
+  const pickTo = (z: number) => setD({ ...d, dirty: true, to: z, noZone: false, blockOut: false, steps: push(d.steps, 'to', ['noZone', 'blockOut']) });
+  const pickNoZone = () => setD({ ...d, dirty: true, noZone: true, blockOut: false, to: undefined, steps: push(d.steps, 'noZone', ['to', 'blockOut']) });
   const pickOpp = (k: string) => {
     const keep = d.editId != null ? { editId: d.editId } : {};
     setD({ ...EMPTY, ...keep, dirty: true, playerId: 'opp', element: 'opp', result: k, steps: ['player', 'result'] });
@@ -103,10 +105,11 @@ export function ProScout({ matchId }: { matchId: number }) {
     }
     const last = setActions[setActions.length - 1];
     if (!last) return;
-    await db.actions.delete(last.id!);
     setAutoKey(''); // der zurückgenommene Ballwechsel darf später wieder vorwählen
-    if (last.element === 'sub') { toast('Wechsel zurückgenommen'); return; }
+    if (last.element === 'sub') { await db.actions.delete(last.id!); toast('Wechsel zurückgenommen'); return; }
+    // Erst die Eingabe setzen, dann löschen. Sonst räumt die Vorwahl der Aufschlägerin die zurückgeholte Aktion wieder weg.
     setD(stepBack(draftFrom(last, true)));
+    await db.actions.delete(last.id!);
     toast(`Zurückgeholt: ${describeAction(last, pmap.get(last.playerId!))}`);
   };
   const startEdit = (a: Action) => { if (a.element !== 'sub') setD(draftFrom(a, true, a.id)); };
@@ -122,7 +125,7 @@ export function ProScout({ matchId }: { matchId: number }) {
   const el = d.element ? EL[d.element] : null;
   const n = needs(d, true);
   const editing = d.editId != null;
-  const oppActive = !!el?.zones?.to && !(d.element === 'srv' && d.result === 'E');
+  const oppActive = !!el?.zones?.to && !noTarget(d.element, d.result);
   const liberos = (setInfo?.liberos ?? []).map((id) => pmap.get(id)).filter(Boolean) as Player[];
   const bench = players.filter((p) => !cur.slots.includes(p.id!) && !setInfo?.liberos?.includes(p.id!));
   const picked = d.playerId === 'opp' ? null : d.playerId != null ? pmap.get(d.playerId) : undefined;
@@ -133,7 +136,7 @@ export function ProScout({ matchId }: { matchId: number }) {
   if (picked && !d.element) hint = 'Element wählen';
   else if (d.element && !d.result) hint = 'Ergebnis wählen';
   else if (n.pos) hint = d.element === 'rec' ? 'Annahmeposition antippen' : 'Angriffsposition antippen';
-  else if (n.to) hint = 'Zielzone im Gegnerfeld antippen';
+  else if (n.to) hint = 'Zielzone antippen';
 
   const pbtn = (p: Player | undefined, label?: string) => p ? (
     <button class={`pbtn2 ${d.playerId === p.id ? 'on' : ''}`} data-player={p.name} onClick={() => pickPlayer(p.id!)}>
@@ -252,7 +255,14 @@ export function ProScout({ matchId }: { matchId: number }) {
               ))}
             </div>
           )}
-          {el && <div class={`hint ${d.element ? 'ask' : ''}`}>{hint}</div>}
+          {el && (
+            <div class="hintrow">
+              <div class={`hint ${d.element ? 'ask' : ''}`}>{d.blockOut ? 'Block-Aus gewählt' : hint}</div>
+              {/* Gleich über den Zonen, damit man nicht scrollen muss. */}
+              {d.element === 'att' && d.result === 'K' && <button class={`btn ${d.blockOut ? 'primary' : ''}`} data-testid="blockout" onClick={pickBlockOut}>Block-Aus</button>}
+              {n.to && <button class="btn" onClick={pickNoZone}>ohne Zone</button>}
+            </div>
+          )}
           {el?.zones?.to && (
             <div class="court opp">
               {[1, 6, 5, 2, 3, 4].map((z) => (
@@ -269,7 +279,6 @@ export function ProScout({ matchId }: { matchId: number }) {
           )}
           {(n.to || editing || d.playerId != null || d.element) && (
             <div class="row">
-              {n.to && <button class="btn" onClick={pickNoZone}>ohne Zone</button>}
               {editing && <button class="btn danger" onClick={deleteEdit}>Löschen</button>}
               <button class="btn ghost" onClick={() => { setAutoKey(autoNow); setD(EMPTY); }}>Abbrechen</button>
             </div>
@@ -359,6 +368,9 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
   const [setter, setSetter] = useState<number | undefined>(set?.setterId);
   const setterId = setter != null && chosen.includes(setter) ? setter : autoSetter;
   const valid = chosen.length === 6 && new Set(chosen).size === 6 && !!first;
+  // Ganze Aufstellung um eine Position drehen. Vor = wie im Spiel nach einem Sideout (II rückt auf I).
+  const turn = (dir: 1 | -1) => setSlots(dir === 1 ? [...slots.slice(1), slots[0]] : [slots[5], ...slots.slice(0, 5)]);
+  const laeufer = setterId != null && slots.includes(setterId) ? slots.indexOf(setterId) + 1 : null;
 
   const save = async () => {
     const sets = match.sets.map((s) => (s.nr === match.currentSet ? { ...s, lineup: chosen, liberos: libs, setterId, firstServe: first } : s));
@@ -388,6 +400,11 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
         <div class="lcourt">
           <div class="net">Netz</div>
           {COURT_IDX.map(sel)}
+        </div>
+        <div class="row lrot">
+          <button class="btn" data-testid="rot-back" onClick={() => turn(-1)} disabled={!chosen.length}>↺ Rotation zurück</button>
+          <span class="lauf">Läufer <b class="num">{laeufer ?? '?'}</b></span>
+          <button class="btn" data-testid="rot-fwd" onClick={() => turn(1)} disabled={!chosen.length}>Rotation vor ↻</button>
         </div>
         {chosen.length === 6 && new Set(chosen).size < 6 && <div class="check warn">Eine Person steht doppelt in der Aufstellung.</div>}
         <div class="field">

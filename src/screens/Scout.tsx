@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db } from '../db';
 import {
-  Action, EL, INPUT_ELEMENTS, ElementKey, Match, Player, describeAction, distribution, effectOf, liveScore,
+  Action, EL, INPUT_ELEMENTS, ElementKey, Match, Player, describeAction, distribution, effectOf, liveScore, noTarget,
 } from '../model';
 import { prefs } from '../prefs';
 import { setSummary } from '../stats';
@@ -68,14 +68,14 @@ export function Scout({ matchId }: { matchId: number }) {
   }
 
   const pickPlayer = (id: number | 'opp') => {
-    if (id === 'opp') setD({ ...d, dirty: true, playerId: 'opp', element: 'opp', result: null, pos: undefined, to: undefined, noZone: false, steps: ['player'] });
+    if (id === 'opp') setD({ ...d, dirty: true, playerId: 'opp', element: 'opp', result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, steps: ['player'] });
     else if (d.element === 'opp') setD({ ...d, dirty: true, playerId: id, element: null, result: null, steps: ['player'] });
     else setD({ ...d, dirty: true, playerId: id, steps: push(d.steps, 'player') });
   };
   const pickElement = (k: ElementKey) => {
-    const drop: Step[] = ['result', 'pos', 'to', 'noZone'];
-    if (d.playerId === 'opp') setD({ ...d, dirty: true, playerId: null, element: k, result: null, pos: undefined, to: undefined, noZone: false, steps: ['element'] });
-    else setD({ ...d, dirty: true, element: k, result: null, pos: undefined, to: undefined, noZone: false, steps: push(d.steps, 'element', drop) });
+    const drop: Step[] = ['result', 'pos', 'to', 'noZone', 'blockOut'];
+    if (d.playerId === 'opp') setD({ ...d, dirty: true, playerId: null, element: k, result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, steps: ['element'] });
+    else setD({ ...d, dirty: true, element: k, result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, steps: push(d.steps, 'element', drop) });
   };
   /** Zelle im Bogen: Person und Element in einem Tipp. */
   const pickCell = (pid: number, k: ElementKey) => {
@@ -89,8 +89,8 @@ export function Scout({ matchId }: { matchId: number }) {
   };
   const pickResult = (r: string) => setD({ ...d, dirty: true, result: r, steps: push(d.steps, 'result') });
   const pickPos = (z: number) => setD({ ...d, dirty: true, pos: z, steps: push(d.steps, 'pos') });
-  const pickTo = (z: number) => setD({ ...d, dirty: true, to: z, noZone: false, steps: push(d.steps, 'to', ['noZone']) });
-  const pickNoZone = () => setD({ ...d, dirty: true, noZone: true, to: undefined, steps: push(d.steps, 'noZone', ['to']) });
+  const pickTo = (z: number) => setD({ ...d, dirty: true, to: z, noZone: false, blockOut: false, steps: push(d.steps, 'to', ['noZone', 'blockOut']) });
+  const pickNoZone = () => setD({ ...d, dirty: true, noZone: true, blockOut: false, to: undefined, steps: push(d.steps, 'noZone', ['to', 'blockOut']) });
 
   const draftEmpty = !d.steps?.length && d.playerId == null && !d.element;
 
@@ -133,7 +133,7 @@ export function Scout({ matchId }: { matchId: number }) {
   else if (n.to) hint = 'Zielzone im Gegnerfeld antippen';
   else if (d.playerId == null && d.element) hint = `${W.one} antippen`;
 
-  const oppActive = profi && !!el?.zones?.to && !(d.element === 'srv' && d.result === 'E');
+  const oppActive = profi && !!el?.zones?.to && !noTarget(d.element, d.result);
   const cols = visible.length;
   const gridCols = `${cols > 5 ? 130 : 150}px repeat(${cols}, minmax(0, 1fr))`;
   const oppCount = (k: string) => setActions.filter((a) => a.element === 'opp' && a.result === k).length;

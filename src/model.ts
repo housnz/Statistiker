@@ -74,6 +74,7 @@ export interface Action {
   pos?: number; // Position auf dem Feld (Angriff 1 bis 6, Annahme 1, 5, 6)
   from?: number; // Profi: Startzone 1 bis 6
   to?: number; // Profi: Zielzone 1 bis 6 im gegnerischen Feld
+  bo?: boolean; // Profi: Angriffspunkt über den Block ins Aus (Block-Aus), ohne Zielzone
   vt?: number; // Profi: Videozeit in Sekunden
   out?: number; // Wechsel: wer das Feld verlässt (playerId = wer reinkommt)
   ts: number;
@@ -224,7 +225,13 @@ export function describeAction(a: Action, p?: Player): string {
   if (a.pos) parts.push(`Pos. ${a.pos}`);
   if (a.from) parts.push(`von ${a.from}`);
   if (a.to) parts.push(`nach ${a.to}`);
+  if (a.bo) parts.push('Block-Aus');
   return `${a.playerId == null ? 'Gegner' : playerLabel(p)}: ${parts.join(', ')}`;
+}
+
+/** Braucht dieses Ergebnis keine Zielzone? Aufschlagfehler, Angriffsfehler (Aus, Netz) und geblockte Angriffe landen nicht im Gegnerfeld. */
+export function noTarget(element: ElementKey | null | undefined, result: string | null | undefined): boolean {
+  return (element === 'srv' && result === 'E') || (element === 'att' && (result === 'E' || result === 'B'));
 }
 
 /** Zuspielverteilung aus den Angriffspositionen. */

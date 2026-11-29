@@ -1,6 +1,6 @@
 // Profi: Ballwechsel, Rotation und Läufer aus der Reihenfolge der Aktionen ableiten.
 // Ein Ballwechsel endet mit jeder Aktion, die einen Punkt entscheidet (Punkt, Fehler, Gegnerpunkt).
-import { Action, ElementKey, Player, SetInfo, effectOf } from './model';
+import { Action, ElementKey, Player, SetInfo, effectOf, noTarget } from './model';
 
 export type Side = 'us' | 'them';
 
@@ -163,14 +163,15 @@ export function proStats(sets: SetInfo[], actions: Action[], players: Map<number
 export function zoneStats(actions: Action[], element: 'att' | 'srv') {
   const z: Record<number, { all: number; pts: number; err: number }> = {};
   for (let i = 1; i <= 6; i++) z[i] = { all: 0, pts: 0, err: 0 };
-  let without = 0;
+  let without = 0, blockOut = 0;
   for (const a of actions) {
     if (a.element !== element) continue;
-    if (a.to == null) { if (!(element === 'srv' && a.result === 'E')) without++; continue; }
+    if (a.bo) { blockOut++; continue; }
+    if (a.to == null) { if (!noTarget(a.element, a.result)) without++; continue; }
     const e = effectOf(a);
     z[a.to].all++;
     if (e === 'point') z[a.to].pts++;
     if (e === 'error') z[a.to].err++;
   }
-  return { zones: z, without };
+  return { zones: z, without, blockOut };
 }

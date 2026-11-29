@@ -96,7 +96,7 @@ export async function buildXlsx({ match, actions, players, team }: { match: Matc
       ...(profi ? [num(ri?.rally), num(ri?.rot || null), txt(ri?.server), txt(ri?.score)] : []),
       num(p?.number ?? null), txt(isSub ? `${p?.name ?? ''} für ${pmap.get(a.out!)?.name ?? ''}` : p ? p.name : 'Gegner'),
       txt(EL[a.element]?.label ?? a.element), txt(isSub ? 'Wechsel' : resultDef(a)?.label ?? a.result),
-      num(a.pos ?? null), num(a.to ?? null),
+      num(a.pos ?? null), a.bo ? txt('Block-Aus') : num(a.to ?? null),
       txt(e === 'point' ? 'Punkt' : e === 'error' ? 'Fehler' : e === 'opppoint' ? 'Gegnerpunkt' : ''),
       ...(profi ? [txt(fmtTime(a.vt)), num(a.vt ?? null)] : []),
     ]);

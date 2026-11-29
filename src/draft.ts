@@ -1,5 +1,5 @@
 // Eingabe einer Aktion: Entwurf, Schritt zurück, Zeichen im Bogen. Gemeinsam für Simpel und Profi.
-import { Action, EL, ElementKey } from './model';
+import { Action, EL, ElementKey, noTarget } from './model';
 
 export interface Draft {
   editId?: number;
@@ -9,12 +9,13 @@ export interface Draft {
   pos?: number;
   to?: number;
   noZone?: boolean; // Profi: Zielzone bewusst weggelassen
+  blockOut?: boolean; // Profi: Angriffspunkt über den Block ins Aus
   dirty?: boolean; // beim Korrigieren: erst speichern, wenn etwas geändert wurde
   steps?: Step[]; // Reihenfolge der Eingaben, für "Rückgängig" in kleinen Schritten
   auto?: boolean; // von der App vorgewählt (Profi: Aufschlägerin), zählt nicht als eigener Schritt
 }
 
-export type Step = 'player' | 'element' | 'result' | 'pos' | 'to' | 'noZone';
+export type Step = 'player' | 'element' | 'result' | 'pos' | 'to' | 'noZone' | 'blockOut';
 
 export const EMPTY: Draft = { playerId: null, element: null, result: null, steps: [] };
 
@@ -30,9 +31,11 @@ export function draftFrom(a: Action, profi: boolean, editId?: number): Draft {
   steps.push('result');
   if (a.pos != null) steps.push('pos');
   if (a.to != null) steps.push('to');
-  const noZone = profi && a.to == null && !!EL[a.element]?.zones?.to && !(a.element === 'srv' && a.result === 'E');
+  const blockOut = !!a.bo;
+  const noZone = profi && a.to == null && !blockOut && !!EL[a.element]?.zones?.to && !noTarget(a.element, a.result);
   if (noZone) steps.push('noZone');
-  return { editId, playerId: a.playerId ?? 'opp', element: a.element, result: a.result, pos: a.pos, to: a.to, noZone, steps };
+  if (blockOut) steps.push('blockOut');
+  return { editId, playerId: a.playerId ?? 'opp', element: a.element, result: a.result, pos: a.pos, to: a.to, noZone, blockOut, steps };
 }
 
 /** Letzte Eingabe zurücknehmen. */
@@ -44,11 +47,12 @@ export function stepBack(d: Draft): Draft {
     if (d.playerId === 'opp') n.element = null, n.result = null;
     n.playerId = null;
   } else if (last === 'element') {
-    n.element = null; n.result = null; n.pos = undefined; n.to = undefined; n.noZone = false;
-  } else if (last === 'result') n.result = null;
+    n.element = null; n.result = null; n.pos = undefined; n.to = undefined; n.noZone = false; n.blockOut = false;
+  } else if (last === 'result') { n.result = null; n.blockOut = false; }
   else if (last === 'pos') n.pos = undefined;
   else if (last === 'to') n.to = undefined;
   else if (last === 'noZone') n.noZone = false;
+  else if (last === 'blockOut') n.blockOut = false;
   return n;
 }
 
@@ -56,7 +60,7 @@ export function stepBack(d: Draft): Draft {
 export function needs(d: Draft, profi: boolean) {
   const el = d.element ? EL[d.element] : null;
   const pos = !!el?.positions && d.pos == null;
-  const to = profi && !!el?.zones?.to && d.to == null && !d.noZone && d.result != null && !(d.element === 'srv' && d.result === 'E');
+  const to = profi && !!el?.zones?.to && d.to == null && !d.noZone && !d.blockOut && d.result != null && !noTarget(d.element, d.result);
   return { pos, to };
 }
 

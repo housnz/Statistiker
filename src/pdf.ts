@@ -245,7 +245,7 @@ export async function buildPdf({ match, actions, players, team }: PdfInput): Pro
   const eff = tot.att ? Math.round(((tot.attK - tot.attE - tot.attB) / tot.att) * 100) : 0;
   const top3 = ranked.slice(0, 3).map((r) => `${name(r.p)} ${r.s.points}`).join(', ');
   const fazit: [string, string][] = [
-    ['Angriff', `${pl(tot.attK, 'Punkt', 'Punkte')} aus ${pl(tot.att, 'Angriff', 'Angriffen')} (Kill-Quote ${pctLabel(tot.attK, tot.att)}), ${tot.attB} geblockt, ${tot.attE} Fehler, Effizienz ${String(eff).replace('-', '−')} %.`],
+    ['Angriff', `${pl(tot.attK, 'Punkt', 'Punkte')} aus ${pl(tot.att, 'Angriff', 'Angriffen')} (Kill-Quote ${pctLabel(tot.attK, tot.att)}), ${tot.attB} geblockt, ${tot.attE} Fehler, Effizienz ${String(eff).replace('-', '−')} %.${tot.attBo ? ` Davon ${pl(tot.attBo, 'Punkt', 'Punkte')} über den Block ins Aus (Block-Aus).` : ''}`],
     ['Aufschlag', `${pl(tot.srvA, 'Ass', 'Asse')} und ${tot.srvE} Fehler bei ${pl(tot.srv, 'Aufschlag', 'Aufschlägen')}.`],
     ['Annahme', `${pl(tot.rec, 'Annahme', 'Annahmen')}, davon ${pctLabel(tot.recP + tot.recG, tot.rec)} positiv (${tot.recP} perfekt, ${tot.recG} gut) und ${tot.recE} Fehler.`],
     ['Block', `${pl(tot.blkK, 'Blockpunkt', 'Blockpunkte')}, ${pl(tot.blkT, 'guter Touch', 'gute Touches')}, ${pl(tot.blkE, 'Blockfehler', 'Blockfehler')}.`],
@@ -512,9 +512,15 @@ export async function buildPdf({ match, actions, players, team }: PdfInput): Pro
       return ny + 14;
     };
     font('Cond', 14); doc.text('Zielzonen im Gegnerfeld', M, y, { baseline: 'top' }); y += 22;
-    const zy = drawZones(M, y, 'Angriff', zoneStats(actions, 'att').zones, 'Punkte');
-    drawZones(M + zW + 20, y, 'Aufschlag', zoneStats(actions, 'srv').zones, 'Asse');
-    y = zy + 12;
+    const attZs = zoneStats(actions, 'att'), srvZs = zoneStats(actions, 'srv');
+    const zy = drawZones(M, y, 'Angriff', attZs.zones, 'Punkte');
+    drawZones(M + zW + 20, y, 'Aufschlag', srvZs.zones, 'Asse');
+    y = zy + 2;
+    const zoneNote = [
+      attZs.blockOut ? `Angriff: dazu ${pl(attZs.blockOut, 'Punkt', 'Punkte')} über den Block ins Aus (Block-Aus).` : '',
+      attZs.without + srvZs.without ? `${pl(attZs.without + srvZs.without, 'Aktion', 'Aktionen')} ohne Zone.` : '',
+    ].filter(Boolean).join(' ');
+    y = (zoneNote ? para(zoneNote, M, y, CW, 7.5, C.muted) : y) + 12;
     if (y > H - 180) { doc.addPage(); y = M; }
     const setters = rows.filter((r) => r.s.set > 0), diggers = rows.filter((r) => r.s.dig > 0);
     y = fits(y, setters.length + 1, 22);

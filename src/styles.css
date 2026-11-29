@@ -307,6 +307,12 @@ table.data th.grp { text-align: center; border-bottom: 1px solid var(--ink); }
 .linkbtn { border: 0; background: transparent; color: var(--brand); font-weight: 700; font-size: 14px; min-height: 36px; padding: 0 4px; }
 .lcourt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border: 2px solid var(--ink); border-radius: 8px; padding: 0 10px 10px; }
 .lcourt .net { grid-column: 1 / -1; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; border-bottom: 3px solid var(--ink); padding: 6px 0; margin: 0 -10px 4px; }
+.hintrow { display: flex; align-items: center; gap: 8px; }
+.hintrow .hint { flex: 1; }
+.hintrow .btn { min-height: 44px; padding: 0 14px; }
+.lrot { justify-content: space-between; align-items: center; }
+.lrot .lauf { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.lrot .lauf b { font-size: 26px; color: var(--ink); margin-left: 6px; vertical-align: -3px; }
 .lslot { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .lslot select, .field select { min-height: 48px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper2); padding: 0 8px; font-size: 15px; color: var(--ink); }
 .rhead { font-size: 13px; color: var(--muted); padding: 10px 6px 4px; border-bottom: 1px solid var(--ink); }

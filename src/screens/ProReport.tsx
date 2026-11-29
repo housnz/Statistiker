@@ -78,7 +78,7 @@ export function ProReport({ match, actions, players }: { match: Match; actions: 
             <ZoneCourt title="Angriff" data={attZ.zones} ptLabel="Punkte" />
             <ZoneCourt title="Aufschlag" data={srvZ.zones} ptLabel="Asse" />
           </div>
-          <p>Gegnerfeld von unserer Seite gesehen, Netz unten. Zahl = Anzahl, darunter Punkte bzw. Asse. {attZ.without + srvZ.without > 0 ? `${attZ.without + srvZ.without} ${attZ.without + srvZ.without === 1 ? 'Aktion' : 'Aktionen'} ohne Zone.` : ''}</p>
+          <p>Gegnerfeld von unserer Seite gesehen, Netz unten. Zahl = Anzahl, darunter Punkte bzw. Asse. {attZ.blockOut ? `Dazu ${attZ.blockOut} ${attZ.blockOut === 1 ? 'Angriffspunkt' : 'Angriffspunkte'} über den Block ins Aus (Block-Aus). ` : ''}{attZ.without + srvZ.without > 0 ? `${attZ.without + srvZ.without} ${attZ.without + srvZ.without === 1 ? 'Aktion' : 'Aktionen'} ohne Zone.` : ''}</p>
         </section>
 
         <section class="panel">
