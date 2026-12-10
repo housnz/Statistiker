@@ -51,6 +51,11 @@ Stand 9. November 2026, erster Prototyp.
 - **Zuspieler ist Pflicht** (10.12.2026, Momo, nach dem Spiel vom 06.12.): Die Aufstellung lässt sich nur mit gewähltem Zuspieler speichern, sonst kennt die App keine Läufer. Fehlt er bei älteren Spielen, zeigt die Erfassung „Läufer unbekannt: Zuspieler wählen“ und öffnet per Tipp die Aufstellung. Spätere Zuspieler über „Wechsel“ eintragen, dann wandert der Läufer mit.
 - **Freeball** (10.12.2026, Momo): eigenes Ergebnis beim Angriff für Bälle, die nur rübergespielt werden. Zählt nicht als Angriff (nicht in Kill-Quote und Effizienz), braucht keine Zielzone, eigene Spalte „Freeb.“ im Profi.
 - **„Unhaltbar“ in der Abwehr gestrichen** (10.12.2026, Momo): war subjektiv und hat die Statistik verzerrt. Unhaltbare Bälle über „Gegner punktet“ erfassen. Ältere Einträge bleiben erhalten und werden weiter angezeigt.
+- **Nebenpositionen** (10.12.2026, Momo): Im Kader unter „spielt auch“ weitere Positionen antippen (z. B. Außen spielt auch Zuspiel und Diagonal). Beim Wechsel fragt die App dann, was die Person gerade spielt. Kommt jemand als Zuspiel rein, zählen die Läufer ab dann nach ihr. Vorschlag: Geht die Zuspielerin raus, ist „Zuspiel“ vorgewählt, sonst die Position der Person, die rausgeht.
+- **Aufschlag- und Angriffsart** (10.12.2026, Momo, nur Profi): freiwillige Knöpfe neben dem Namen. Aufschlag: Sprung, Sprungflatter, Flatter (die zuletzt genutzte Art der Person ist vorgewählt). Angriff: hart, platziert, Leger. Auswertung nach Art in App, PDF und Excel.
+- **Auszeit** (10.12.2026, Momo, nur Profi): Knopf in der Leiste, wir oder Gegner, mit Zähler „von 2“. Die Auswertung zeigt pro Auszeit Stand, Gegner-Serie davor, nächsten Ballwechsel und die nächsten fünf.
+- **Spielvergleich** (10.12.2026, Momo): „Spiele vergleichen“ auf der Startseite. Spiele frei an- und abwählen, Kennzahlen mit Trend (Ausgleichsgerade ab 3 Spielen) und Schnitt von Siegen und Niederlagen, Verlauf als Grafik, Läufer und Werte pro Person über alle gewählten Spiele. Die Auswahl merkt sich das Gerät.
+- **Ergebnis-Knöpfe**: Elemente mit fünf Ergebnissen (Aufschlag, Angriff mit Freeball) dreispaltig, damit die Positionen ohne Scrollen sichtbar bleiben.
 - **Veröffentlichung:** GitHub Pages über GitHub Actions (`.github/workflows/pages.yml`), baut bei jeder Änderung auf `main` neu.
 
 ## Nächste Schritte
