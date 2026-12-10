@@ -169,7 +169,10 @@ table.data th.grp { text-align: center; border-bottom: 1px solid var(--ink); }
 
 /* ---------- Kader ---------- */
 .list-edit { display: flex; flex-direction: column; gap: 8px; }
-.prow { display: grid; grid-template-columns: 80px 1fr 170px 144px; gap: 8px; align-items: center; }
+.prow { display: grid; grid-template-columns: 76px minmax(0, 1fr) 150px minmax(0, 1.5fr) 144px; gap: 8px; align-items: center; }
+.xpos { display: flex; gap: 4px; flex-wrap: wrap; }
+.xpos button { min-height: 40px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--rule); background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; }
+.xpos button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .prow input, .prow select { min-height: 48px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper2); padding: 0 10px; width: 100%; color: var(--ink); }
 .prow input[type="number"] { font-family: var(--f-num); font-weight: 700; }
 .iconbtn { width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); font-size: 18px; display: inline-flex; align-items: center; justify-content: center; }
@@ -227,8 +230,14 @@ table.data th.grp { text-align: center; border-bottom: 1px solid var(--ink); }
 .picked .nr { font: 700 26px var(--f-num); color: var(--brand); }
 .picked .t { font: 700 23px/1.1 var(--f-head); }
 .picked .ph { color: var(--muted); font-size: 15px; }
+.picked .kinds { margin-left: auto; display: flex; gap: 4px; align-self: center; flex: none; }
+.picked:has(.kinds) .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.picked .kinds button { min-height: 36px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper2); color: var(--ink); font-size: 13px; font-weight: 600; }
+.picked .kinds button.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .rlist { display: flex; flex-direction: column; gap: 7px; }
 .rlist.two { display: grid; grid-template-columns: 1fr 1fr; }
+.rlist.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rlist.three .rbtn { padding-left: 4px; padding-right: 4px; }
 .rbtn { min-height: var(--btn-h); border-radius: 10px; border: 0; font-weight: 700; font-size: 18px; color: #fff; padding: 4px 10px; line-height: 1.15; }
 .rbtn.good { background: var(--good); }
 .rbtn.ok { background: var(--ok); }
@@ -408,3 +417,16 @@ table.data th.grp { text-align: center; border-bottom: 1px solid var(--ink); }
   .grid2, .rep .two { grid-template-columns: 1fr; }
   .rep .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Spielvergleich (dunkel wie die Auswertung) */
+.cmp .chipsel { display: flex; flex-wrap: wrap; gap: 8px; }
+.cmp .chipsel button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--r-line); background: transparent; color: var(--r-muted); font-size: 14px; }
+.cmp .chipsel button.on { background: #eef2f8; color: #0f131a; border-color: #eef2f8; }
+.cmp .chipsel button .d { font-variant-numeric: tabular-nums; opacity: .8; }
+.cmp table.cmpt th.w { color: #eef2f8; }
+.cmp table.cmpt th.l { color: var(--r-muted); }
+.cmp table.data td.good { color: #4ade80; font-weight: 700; }
+.cmp table.data td.bad { color: #f87171; font-weight: 700; }
+.cmp table.data td.muted { color: var(--r-muted); }
+.cmp .rsel { min-height: 44px; border-radius: 10px; background: #1f2633; color: #eef2f8; border: 1px solid var(--r-line); padding: 0 10px; font-size: 15px; }
+.cmp .cmpchart { width: 100%; height: auto; display: block; }

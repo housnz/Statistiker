@@ -12,7 +12,8 @@ export type Route =
   | { name: 'newMatch' }
   | { name: 'scout'; matchId: number }
   | { name: 'report'; matchId: number }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'compare' };
 
 export const route = signal<Route>({ name: 'home' });
 export const team = signal<Team | null>(null);

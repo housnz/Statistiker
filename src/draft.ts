@@ -10,12 +10,13 @@ export interface Draft {
   to?: number;
   noZone?: boolean; // Profi: Zielzone bewusst weggelassen
   blockOut?: boolean; // Profi: Angriffspunkt über den Block ins Aus
+  kind?: string; // Profi: Aufschlag- bzw. Angriffsart (freiwillig)
   dirty?: boolean; // beim Korrigieren: erst speichern, wenn etwas geändert wurde
   steps?: Step[]; // Reihenfolge der Eingaben, für "Rückgängig" in kleinen Schritten
   auto?: boolean; // von der App vorgewählt (Profi: Aufschlägerin), zählt nicht als eigener Schritt
 }
 
-export type Step = 'player' | 'element' | 'result' | 'pos' | 'to' | 'noZone' | 'blockOut';
+export type Step = 'player' | 'element' | 'result' | 'pos' | 'to' | 'noZone' | 'blockOut' | 'kind';
 
 export const EMPTY: Draft = { playerId: null, element: null, result: null, steps: [] };
 
@@ -28,6 +29,7 @@ export function push(steps: Step[] | undefined, k: Step, drop: Step[] = []): Ste
 export function draftFrom(a: Action, profi: boolean, editId?: number): Draft {
   const steps: Step[] = ['player'];
   if (a.playerId != null) steps.push('element');
+  if (a.kind) steps.push('kind');
   steps.push('result');
   if (a.pos != null) steps.push('pos');
   if (a.to != null) steps.push('to');
@@ -35,7 +37,7 @@ export function draftFrom(a: Action, profi: boolean, editId?: number): Draft {
   const noZone = profi && a.to == null && !blockOut && !!EL[a.element]?.zones?.to && !noTarget(a.element, a.result);
   if (noZone) steps.push('noZone');
   if (blockOut) steps.push('blockOut');
-  return { editId, playerId: a.playerId ?? 'opp', element: a.element, result: a.result, pos: a.pos, to: a.to, noZone, blockOut, steps };
+  return { editId, playerId: a.playerId ?? 'opp', element: a.element, result: a.result, pos: a.pos, to: a.to, noZone, blockOut, kind: a.kind, steps };
 }
 
 /** Letzte Eingabe zurücknehmen. */
@@ -47,12 +49,13 @@ export function stepBack(d: Draft): Draft {
     if (d.playerId === 'opp') n.element = null, n.result = null;
     n.playerId = null;
   } else if (last === 'element') {
-    n.element = null; n.result = null; n.pos = undefined; n.to = undefined; n.noZone = false; n.blockOut = false;
+    n.element = null; n.result = null; n.pos = undefined; n.to = undefined; n.noZone = false; n.blockOut = false; n.kind = undefined;
   } else if (last === 'result') { n.result = null; n.blockOut = false; }
   else if (last === 'pos') n.pos = undefined;
   else if (last === 'to') n.to = undefined;
   else if (last === 'noZone') n.noZone = false;
   else if (last === 'blockOut') n.blockOut = false;
+  else if (last === 'kind') n.kind = undefined;
   return n;
 }
 

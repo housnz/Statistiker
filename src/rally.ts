@@ -19,6 +19,7 @@ export interface SetState {
   rallies: Rally[]; // abgeschlossene Ballwechsel
   current: Rally; // laufender Ballwechsel
   setterId?: number;
+  timeouts: { side: Side; after: number; score: [number, number] }[]; // after = Anzahl Ballwechsel davor
 }
 
 /** Rotation im Uhrzeigersinn: wer auf II stand, schlägt jetzt auf (I). */
@@ -42,13 +43,18 @@ export function replaySet(set: SetInfo | undefined, actions: Action[], players: 
   let score: [number, number] = [0, 0];
   const fresh = (): Rally => ({ nr: rallies.length + 1, server, rot: rotOf(), slots: [...slots], actions: [], winner: null, score: [...score] as [number, number] });
   let cur = fresh();
+  const timeouts: SetState['timeouts'] = [];
 
   for (const a of actions) {
     if (a.element === 'sub') {
       const i = slots.indexOf(a.out!);
       if (i >= 0 && a.playerId != null) slots[i] = a.playerId;
-      if (a.out === setter && a.playerId != null) setter = a.playerId;
+      if ((a.out === setter || a.role === 'Zuspiel') && a.playerId != null) setter = a.playerId;
       if (!cur.actions.length) cur = fresh();
+      continue;
+    }
+    if (a.element === 'tmo') {
+      timeouts.push({ side: a.result === 'US' ? 'us' : 'them', after: rallies.length, score: [...score] as [number, number] });
       continue;
     }
     cur.actions.push(a);
@@ -67,7 +73,7 @@ export function replaySet(set: SetInfo | undefined, actions: Action[], players: 
     }
     cur = fresh();
   }
-  return { ready, rallies, current: cur, setterId: setter };
+  return { ready, rallies, current: cur, setterId: setter, timeouts };
 }
 
 /** Welches Element als Nächstes zu erwarten ist (für die Hervorhebung beim Erfassen). */
@@ -175,4 +181,43 @@ export function zoneStats(actions: Action[], element: 'att' | 'srv') {
     if (e === 'error') z[a.to].err++;
   }
   return { zones: z, without, blockOut };
+}
+
+/** Profi: Aufschlag bzw. Angriff nach Art (freiwillige Angabe). Freeballs zählen nicht als Angriff. */
+export function kindStats(actions: Action[], element: 'srv' | 'att') {
+  const rows = new Map<string, { all: number; pts: number; err: number; good: number }>();
+  for (const a of actions) {
+    if (a.element !== element || (element === 'att' && a.result === 'F')) continue;
+    const k = a.kind ?? '';
+    const r = rows.get(k) ?? { all: 0, pts: 0, err: 0, good: 0 };
+    r.all++;
+    const e = effectOf(a);
+    if (e === 'point') r.pts++;
+    if (e === 'error') r.err++;
+    if (element === 'srv' && a.result === 'G') r.good++;
+    rows.set(k, r);
+  }
+  return rows;
+}
+
+export interface TimeoutInfo { set: number; side: Side; score: [number, number]; runBefore: number; next: Side | null; next5: [number, number] }
+
+/** Profi: jede Auszeit mit Spielstand, Gegner-Serie davor und wie es danach weiterging. */
+export function timeoutStats(sets: SetInfo[], actions: Action[], players: Map<number, Player>): TimeoutInfo[] {
+  const out: TimeoutInfo[] = [];
+  for (const set of sets) {
+    const acts = actions.filter((a) => a.set === set.nr);
+    if (!acts.some((a) => a.element === 'tmo')) continue;
+    const st = replaySet(set, acts, players);
+    for (const t of st.timeouts) {
+      let run = 0;
+      for (let i = t.after - 1; i >= 0 && st.rallies[i].winner === (t.side === 'us' ? 'them' : 'us'); i--) run++;
+      const after = st.rallies.slice(t.after, t.after + 5);
+      out.push({
+        set: set.nr, side: t.side, score: t.score, runBefore: run, next: after[0]?.winner ?? null,
+        next5: [after.filter((r) => r.winner === 'us').length, after.filter((r) => r.winner === 'them').length],
+      });
+    }
+  }
+  return out;
 }

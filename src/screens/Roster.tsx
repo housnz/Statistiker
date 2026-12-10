@@ -49,10 +49,11 @@ export function Roster() {
       <div class="card">
         <p class="muted small" style={{ marginTop: 0 }}>
           Einmal anlegen, pro Spiel nur auswählen, wer dabei ist. Die Reihenfolge hier ist auch die Reihenfolge der Zeilen im Bogen beim Erfassen.
+          Unter „spielt auch“ die Nebenpositionen antippen. Beim Einwechseln fragt die App dann, was die Person gerade spielt.
         </p>
         <div class="list-edit">
           <div class="prow small muted" style={{ fontWeight: 700 }}>
-            <span>Nummer</span><span>Name</span><span>Position</span><span />
+            <span>Nummer</span><span>Name</span><span>Position</span><span>spielt auch</span><span />
           </div>
           {players.map((p, i) => (
             <div class="prow" key={p.id}>
@@ -67,6 +68,13 @@ export function Roster() {
                 <option value="">Position</option>
                 {POSITIONS.map((x) => <option value={x}>{x}</option>)}
               </select>
+              <div class="xpos" role="group" aria-label={`${p.name} spielt auch`}>
+                {POSITIONS.filter((x) => x !== p.position).map((x) => {
+                  const on = (p.extraPositions ?? []).includes(x);
+                  return <button class={on ? 'on' : ''} data-xpos={`${p.name}:${x}`} aria-pressed={on}
+                    onClick={() => upd(p, { extraPositions: on ? (p.extraPositions ?? []).filter((y) => y !== x) : [...(p.extraPositions ?? []), x] })}>{x}</button>;
+                })}
+              </div>
               <div class="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
                 <button class="iconbtn" aria-label="nach oben" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
                 <button class="iconbtn" aria-label="nach unten" onClick={() => move(i, 1)} disabled={i === players.length - 1}>↓</button>
@@ -101,7 +109,7 @@ function CopyDialog({ onClose }: { onClose: () => void }) {
     const mine = await db.players.where('teamId').equals(t.id!).toArray();
     let order = mine.reduce((m, p) => Math.max(m, p.order), 0);
     const all = data.flatMap((g) => g.players).filter((p) => sel.has(p.id!));
-    await db.players.bulkAdd(all.map((p) => ({ teamId: t.id!, name: p.name, number: p.number, position: p.position, order: ++order, active: true })));
+    await db.players.bulkAdd(all.map((p) => ({ teamId: t.id!, name: p.name, number: p.number, position: p.position, extraPositions: p.extraPositions, order: ++order, active: true })));
     toast(`${all.length} übernommen`);
     onClose();
   };

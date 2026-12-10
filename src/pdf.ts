@@ -7,8 +7,8 @@ import fontSemi from './assets/pdf-fonts/PlexSans-SemiBold.ttf?url';
 import fontCond from './assets/pdf-fonts/PlexCond-Bold.ttf?url';
 import fontBarlow from './assets/pdf-fonts/BarlowCond-ExtraBold.ttf?url';
 import appLogo from './assets/logo.webp';
-import { Action, Match, Player, Team, distribution } from './model';
-import { proStats, zoneStats } from './rally';
+import { ATT_KINDS, Action, Match, Player, SRV_KINDS, Team, distribution } from './model';
+import { kindStats, proStats, timeoutStats, zoneStats } from './rally';
 import { CAT, Group, fmtVal, legendText, valueTables } from './columns';
 import { PlayerStats, pct, pctLabel, setSummary, statsByPlayer, teamStats } from './stats';
 import { setsWon } from './screens/Home';
@@ -213,7 +213,7 @@ export async function buildPdf({ match, actions, players, team }: PdfInput): Pro
   doc.text(`${fmtDate(match.date)}${match.place ? ` · ${match.place}` : ''}${match.league ? ` · ${match.league}` : ''}`, cx + 6, y + 21, { baseline: 'top' });
   y += 56;
   const intro = `${team.name} ${resultWord} ${won}:${lost} gegen ${match.opponent} (${sums.map((s) => (s.final ? `${s.final[0]}:${s.final[1]}` : '')).filter(Boolean).join(', ')}). ` +
-    `Erfasst wurden ${actions.filter((a) => a.element !== 'sub').length} Aktionen im Modus ${match.mode === 'profi' ? 'Profi' : 'Simpel'}. ` +
+    `Erfasst wurden ${actions.filter((a) => a.element !== 'sub' && a.element !== 'tmo').length} Aktionen im Modus ${match.mode === 'profi' ? 'Profi' : 'Simpel'}. ` +
     (missing ? `${pl(missing, 'eigener Punkt ist', 'eigene Punkte sind')} nicht notiert.` : 'Alle Sätze gehen auf.');
   y = para(intro, M, y, CW, 9.5, C.ink) + 10;
 
@@ -494,6 +494,29 @@ export async function buildPdf({ match, actions, players, team }: PdfInput): Pro
     catTable(y, [['Angriff', CAT.att, ['Angriffe', 'Punkte', 'geblockt', 'Fehler', 'Kill', 'Effizienz']]],
       [ph('nach Annahme', ps.attAfterRec), ph('Konter', ps.attTransition)], 0, 8, { first: 'Phase', team: false });
     y = lastY() + 18;
+    // Aufschlag und Angriff nach Art (nur wenn erfasst)
+    const srvK = kindStats(actions, 'srv'), attK = kindStats(actions, 'att');
+    const kRows = (defs: { key: string; label: string }[], m: ReturnType<typeof kindStats>, srv: boolean) =>
+      [...defs, { key: '', label: 'ohne Angabe' }].filter((k) => m.get(k.key)?.all).map((k) => {
+        const r = m.get(k.key)!;
+        return [k.label, r.all, r.pts, r.err, pctLabel(r.pts, r.all), srv ? pctLabel(r.pts + r.good, r.all) : pctLabel(r.pts - r.err, r.all)];
+      });
+    if ([...srvK.keys(), ...attK.keys()].some(Boolean)) {
+      y = fits(y, srvK.size + attK.size + 2, 22);
+      y = h2('Aufschlag und Angriff nach Art', y);
+      catTable(y, [['Aufschlag', CAT.srv, ['Anzahl', 'Asse', 'Fehler', 'Ass-Quote', 'Druck']]], kRows(SRV_KINDS, srvK, true), 0, 8, { first: 'Art', team: false });
+      y = lastY() + 8;
+      catTable(y, [['Angriff', CAT.att, ['Anzahl', 'Punkte', 'Fehler', 'Kill', 'Bilanz']]], kRows(ATT_KINDS, attK, false), 0, 8, { first: 'Art', team: false });
+      y = para('Druck = (Asse + gute Aufschläge) / Aufschläge. Bilanz = (Punkte minus Fehler und geblockt) / Angriffe. Freeballs zählen nicht.', M, lastY() + 4, CW, 7, C.muted) + 12;
+    }
+    const tmos = timeoutStats(match.sets, actions, pmap);
+    if (tmos.length) {
+      y = fits(y, tmos.length, 22);
+      y = h2('Auszeiten', y);
+      catTable(y, [['Auszeit', CAT.ges, ['Stand', 'Wer', 'Serie davor', 'nächster Ballwechsel', 'nächste 5']]],
+        tmos.map((t) => [`Satz ${t.set}`, `${t.score[0]}:${t.score[1]}`, t.side === 'us' ? 'wir' : 'Gegner', t.runBefore ? String(t.runBefore) : '·', t.next ? (t.next === 'us' ? 'gewonnen' : 'verloren') : '·', `${t.next5[0]}:${t.next5[1]}`]), 0, 8, { first: 'Satz', team: false });
+      y = lastY() + 18;
+    }
     const zW = (CW - 20) / 2;
     const drawZones = (x: number, top: number, label: string, data: Record<number, { all: number; pts: number }>, ptl: string) => {
       font('Cond', 12); doc.text(label, x, top, { baseline: 'top' });

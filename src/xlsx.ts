@@ -1,6 +1,6 @@
 // Excel-Export (.xlsx) mit mehreren Tabellenblättern, direkt im Browser erzeugt.
 import writeExcelFile from 'write-excel-file/browser';
-import { Action, EL, Match, Player, Team, effectOf, resultDef } from './model';
+import { Action, EL, Match, Player, Team, effectOf, kindLabel, resultDef } from './model';
 import { proStats, replaySet } from './rally';
 import { CAT, Val, allGroups } from './columns';
 import { PlayerStats, setSummary, statsByPlayer, teamStats } from './stats';
@@ -84,18 +84,20 @@ export async function buildXlsx({ match, actions, players, team }: { match: Matc
       for (const r of [...st.rallies, st.current]) for (const a of r.actions) rallyInfo.set(a.id!, { rally: r.nr, rot: r.rot, score: r.winner ? `${r.score[0]}:${r.score[1]}` : '', server: r.server === 'us' ? 'wir' : 'Gegner' });
     }
   }
-  const actHead = ['Nr.', 'Satz', ...(profi ? ['Ballwechsel', 'Läufer', 'Aufschlag', 'Stand danach'] : []), 'Nummer', 'Name', 'Element', 'Ergebnis', 'Position', 'Zielzone', 'Wirkung', ...(profi ? ['Videozeit', 'Videozeit (s)'] : [])];
+  const actHead = ['Nr.', 'Satz', ...(profi ? ['Ballwechsel', 'Läufer', 'Aufschlag', 'Stand danach'] : []), 'Nummer', 'Name', 'Element', 'Ergebnis', ...(profi ? ['Art'] : []), 'Position', 'Zielzone', 'Wirkung', ...(profi ? ['Videozeit', 'Videozeit (s)'] : [])];
   const acts: Row[] = [actHead.map(head)];
   actions.forEach((a, i) => {
     const p = a.playerId != null ? pmap.get(a.playerId) : undefined;
     const e = effectOf(a);
     const ri = rallyInfo.get(a.id!);
     const isSub = a.element === 'sub';
+    const isTmo = a.element === 'tmo';
     acts.push([
       num(i + 1), num(a.set),
       ...(profi ? [num(ri?.rally), num(ri?.rot || null), txt(ri?.server), txt(ri?.score)] : []),
-      num(p?.number ?? null), txt(isSub ? `${p?.name ?? ''} für ${pmap.get(a.out!)?.name ?? ''}` : p ? p.name : 'Gegner'),
+      num(p?.number ?? null), txt(isTmo ? '' : isSub ? `${p?.name ?? ''} für ${pmap.get(a.out!)?.name ?? ''}${a.role ? ` (als ${a.role})` : ''}` : p ? p.name : 'Gegner'),
       txt(EL[a.element]?.label ?? a.element), txt(isSub ? 'Wechsel' : resultDef(a)?.label ?? a.result),
+      ...(profi ? [txt(kindLabel(a) ?? '')] : []),
       num(a.pos ?? null), a.bo ? txt('Block-Aus') : num(a.to ?? null),
       txt(e === 'point' ? 'Punkt' : e === 'error' ? 'Fehler' : e === 'opppoint' ? 'Gegnerpunkt' : ''),
       ...(profi ? [txt(fmtTime(a.vt)), num(a.vt ?? null)] : []),

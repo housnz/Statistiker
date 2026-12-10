@@ -28,6 +28,7 @@ export interface Player {
   name: string;
   number: number | null;
   position: Position;
+  extraPositions?: Position[]; // Nebenpositionen, z. B. Außen spielt auch Zuspiel oder Diagonal
   order: number;
   active: boolean; // false = nicht mehr im Kader (bleibt für alte Spiele erhalten)
 }
@@ -61,7 +62,7 @@ export interface Match {
   video?: { name: string; size: number }; // Profi: zuletzt verknüpftes Video (bleibt nur als Name gespeichert)
 }
 
-export type ElementKey = 'att' | 'srv' | 'rec' | 'set' | 'dig' | 'blk' | 'oth' | 'opp' | 'sub';
+export type ElementKey = 'att' | 'srv' | 'rec' | 'set' | 'dig' | 'blk' | 'oth' | 'opp' | 'sub' | 'tmo';
 
 export interface Action {
   id?: number;
@@ -77,6 +78,8 @@ export interface Action {
   bo?: boolean; // Profi: Angriffspunkt über den Block ins Aus (Block-Aus), ohne Zielzone
   vt?: number; // Profi: Videozeit in Sekunden
   out?: number; // Wechsel: wer das Feld verlässt (playerId = wer reinkommt)
+  role?: Position; // Wechsel: welche Rolle die reinkommende Person übernimmt (bei Nebenpositionen)
+  kind?: string; // Profi: Aufschlagart bzw. Angriffsart (siehe SRV_KINDS, ATT_KINDS)
   ts: number;
 }
 
@@ -186,7 +189,25 @@ export const ELEMENTS: ElementDef[] = [
     key: 'sub', label: 'Wechsel', short: 'W', needsPlayer: true, internal: true,
     results: [{ key: 'IN', label: 'Wechsel', effect: 'none', tone: 'mid' }],
   },
+  {
+    // Profi: Auszeit, gehört zu keinem Ballwechsel
+    key: 'tmo', label: 'Auszeit', short: 'T', needsPlayer: false, internal: true,
+    results: [{ key: 'US', label: 'wir', effect: 'none', tone: 'mid' }, { key: 'THEM', label: 'Gegner', effect: 'none', tone: 'mid' }],
+  },
 ];
+
+/** Profi: Aufschlag- und Angriffsart (freiwillige Angabe). */
+export const SRV_KINDS = [{ key: 'J', label: 'Sprung' }, { key: 'JF', label: 'Sprungflatter', short: 'Sprungfl.' }, { key: 'F', label: 'Flatter' }] as { key: string; label: string; short?: string }[];
+export const ATT_KINDS = [{ key: 'H', label: 'hart' }, { key: 'P', label: 'platziert' }, { key: 'L', label: 'Leger' }] as { key: string; label: string; short?: string }[];
+export function kindLabel(a: Pick<Action, 'element' | 'kind'>): string | undefined {
+  if (!a.kind) return undefined;
+  return (a.element === 'srv' ? SRV_KINDS : ATT_KINDS).find((k) => k.key === a.kind)?.label;
+}
+/** Alle Positionen einer Person (Haupt- und Nebenpositionen). */
+export function positionsOf(p: Player | undefined): Position[] {
+  if (!p) return [];
+  return [p.position, ...(p.extraPositions ?? [])].filter((x, i, arr): x is Position => !!x && arr.indexOf(x) === i);
+}
 
 /** Elemente, die beim Erfassen als Spalte bzw. Knopf erscheinen. */
 export const INPUT_ELEMENTS = ELEMENTS.filter((e) => e.key !== 'opp' && !e.internal);
@@ -223,12 +244,15 @@ export function playerLabel(p: Player | undefined): string {
 export function describeAction(a: Action, p?: Player): string {
   const el = EL[a.element];
   const r = resultDef(a);
-  if (a.element === 'sub') return `Wechsel: ${playerLabel(p)} kommt rein`;
+  if (a.element === 'sub') return `Wechsel: ${playerLabel(p)} kommt rein${a.role ? ` (als ${a.role})` : ''}`;
+  if (a.element === 'tmo') return `Auszeit ${a.result === 'US' ? 'wir' : 'Gegner'}`;
   const parts = a.element === 'opp' ? [r?.label ?? a.result] : [el?.label ?? a.element, r?.label ?? a.result];
   if (a.pos) parts.push(`Pos. ${a.pos}`);
   if (a.from) parts.push(`von ${a.from}`);
   if (a.to) parts.push(`nach ${a.to}`);
   if (a.bo) parts.push('Block-Aus');
+  const k = kindLabel(a);
+  if (k) parts.push(k);
   return `${a.playerId == null ? 'Gegner' : playerLabel(p)}: ${parts.join(', ')}`;
 }
 

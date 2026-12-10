@@ -1,7 +1,7 @@
 // Profi-Auswertung: Sideout und Break pro Läufer, Angriffsphasen, Zielzonen, Zuspiel, Abwehr, Videoszenen.
 import { useMemo, useState } from 'preact/hooks';
-import { Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, describeAction, effectOf } from '../model';
-import { proStats, replaySet, zoneStats } from '../rally';
+import { ATT_KINDS, Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, SRV_KINDS, describeAction, effectOf } from '../model';
+import { kindStats, proStats, replaySet, timeoutStats, zoneStats } from '../rally';
 import { bil, pctLabel, statsByPlayer } from '../stats';
 import { words } from '../state';
 import { VideoPlayer, fmtTime, seekTo, video } from '../video';
@@ -23,6 +23,12 @@ export function ProReport({ match, actions, players }: { match: Match; actions: 
   });
   const aRec = phase(ps.attAfterRec);
   const aTr = phase(ps.attTransition);
+  const srvK = kindStats(actions, 'srv');
+  const attK = kindStats(actions, 'att');
+  const tmos = useMemo(() => timeoutStats(match.sets, actions, pmap), [match, actions, pmap]);
+  const kindRow = (label: string, r?: { all: number; pts: number; err: number; good: number }, srv = false) => r && r.all ? (
+    <tr><td>{label}</td><td>{r.all}</td><td>{r.pts}</td><td>{r.err}</td><td>{pctLabel(r.pts, r.all)}</td><td>{srv ? pctLabel(r.pts + r.good, r.all) : pctLabel(r.pts - r.err, r.all)}</td></tr>
+  ) : null;
 
   return (
     <>
@@ -70,6 +76,50 @@ export function ProReport({ match, actions, players }: { match: Match; actions: 
           <p>Gute Annahme = perfekt oder gut. Schwach = ok oder schlecht.</p>
         </section>
       </div>
+
+      {([...srvK.keys(), ...attK.keys()].some(Boolean) || tmos.length > 0) && (
+        <div class="two">
+          <section class="panel">
+            <h2>Aufschlag und Angriff nach Art</h2>
+            <table class="data" data-testid="kinds">
+              <thead><tr><th>Aufschlag</th><th>Anzahl</th><th>Asse</th><th>Fehler</th><th>Ass-Quote</th><th>Druck</th></tr></thead>
+              <tbody>
+                {SRV_KINDS.map((k) => kindRow(k.label, srvK.get(k.key), true))}
+                {kindRow('ohne Angabe', srvK.get(''), true)}
+              </tbody>
+            </table>
+            <table class="data" style={{ marginTop: 10 }}>
+              <thead><tr><th>Angriff</th><th>Anzahl</th><th>Punkte</th><th>Fehler</th><th>Kill</th><th>Bilanz</th></tr></thead>
+              <tbody>
+                {ATT_KINDS.map((k) => kindRow(k.label, attK.get(k.key)))}
+                {kindRow('ohne Angabe', attK.get(''))}
+              </tbody>
+            </table>
+            <p>Druck = (Asse + gute Aufschläge) / Aufschläge. Bilanz beim Angriff = (Punkte minus Fehler und geblockt) / Angriffe. Freeballs zählen nicht.</p>
+          </section>
+          <section class="panel">
+            <h2>Auszeiten</h2>
+            {tmos.length ? (
+              <>
+                <table class="data" data-testid="timeouts">
+                  <thead><tr><th>Satz</th><th>Stand</th><th>Wer</th><th>Serie davor</th><th>nächster Ballwechsel</th><th>nächste 5</th></tr></thead>
+                  <tbody>
+                    {tmos.map((t) => (
+                      <tr><td>{t.set}</td><td>{t.score[0]}:{t.score[1]}</td><td>{t.side === 'us' ? 'wir' : 'Gegner'}</td>
+                        <td>{t.runBefore ? `${t.runBefore} ${t.side === 'us' ? 'Gegnerpunkte' : 'eigene Punkte'}` : '·'}</td>
+                        <td>{t.next ? (t.next === 'us' ? 'gewonnen' : 'verloren') : '·'}</td><td>{t.next5[0]}:{t.next5[1]}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                {(() => {
+                  const own = tmos.filter((t) => t.side === 'us' && t.next);
+                  return own.length ? <p>Nach eigenen Auszeiten den nächsten Ballwechsel {own.filter((t) => t.next === 'us').length} von {own.length} Mal gewonnen.</p> : null;
+                })()}
+              </>
+            ) : <p>Keine Auszeiten erfasst. Im Profi-Modus über den Knopf „Auszeit“ eintragen.</p>}
+          </section>
+        </div>
+      )}
 
       <div class="two">
         <section class="panel">
@@ -165,7 +215,7 @@ function Scenes({ match, actions, players, pmap }: { match: Match; actions: Acti
   const [pid, setPid] = useState<string>('');
   const [el, setEl] = useState<string>('');
   const [res, setRes] = useState<string>('');
-  const withTime = actions.filter((a) => a.vt != null && a.element !== 'sub');
+  const withTime = actions.filter((a) => a.vt != null && a.element !== 'sub' && a.element !== 'tmo');
   const scoreAt = useMemo(() => {
     const m = new Map<number, string>();
     for (const s of match.sets) {

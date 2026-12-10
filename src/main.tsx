@@ -11,6 +11,7 @@ import { NewMatch } from './screens/NewMatch';
 import { Scout } from './screens/Scout';
 import { Report } from './screens/Report';
 import { Settings } from './screens/Settings';
+import { Compare } from './screens/Compare';
 import { AskDialog } from './AskDialog';
 import { FileDialogs } from './share';
 import { ProScout } from './screens/ProScout';
@@ -41,6 +42,7 @@ function App() {
       {r.name === 'scout' && <ScoutRoute matchId={r.matchId} />}
       {r.name === 'report' && <Report matchId={r.matchId} />}
       {r.name === 'settings' && <Settings />}
+      {r.name === 'compare' && <Compare />}
       <AskDialog />
       <FileDialogs />
       {toastMsg.value && <div class="toast">{toastMsg.value}</div>}

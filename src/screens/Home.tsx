@@ -104,7 +104,10 @@ export function Home() {
         <section class="card mlist">
           <div class="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
             <h2 style={{ margin: 0 }}>Spiele</h2>
-            <span class="small muted">{matches.length} {matches.length === 1 ? 'Spiel' : 'Spiele'}</span>
+            <span class="row" style={{ gap: 10 }}>
+              <span class="small muted">{matches.length} {matches.length === 1 ? 'Spiel' : 'Spiele'}</span>
+              {matches.length > 1 && <button class="btn" data-testid="compare" onClick={() => go({ name: 'compare' })}>Spiele vergleichen</button>}
+            </span>
           </div>
           {!matches.length ? (
             <div class="muted">Noch keine Spiele erfasst.</div>

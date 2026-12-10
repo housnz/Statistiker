@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { db } from '../db';
 import { Draft, EMPTY, SHORT, draftFrom, needs, push, stepBack, token } from '../draft';
 import { Logo } from '../logo';
-import { Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, SetInfo, describeAction, effectOf, liveScore, noTarget } from '../model';
+import { ATT_KINDS, Action, EL, ElementKey, INPUT_ELEMENTS, Match, Player, Position, SRV_KINDS, SetInfo, describeAction, effectOf, liveScore, noTarget, positionsOf } from '../model';
 import { prefs } from '../prefs';
 import { expectedNext, replaySet, setterOf } from '../rally';
 import { go, team, toast, useLive, words } from '../state';
@@ -24,7 +24,7 @@ export function ProScout({ matchId }: { matchId: number }) {
 
   const [d, setD] = useState<Draft>(EMPTY);
   const [tab, setTab] = useState<'video' | 'bogen'>('video');
-  const [dlg, setDlg] = useState<null | 'lineup' | 'sub' | 'end' | 'hist'>(null);
+  const [dlg, setDlg] = useState<null | 'lineup' | 'sub' | 'end' | 'hist' | 'tmo'>(null);
   const [showBench, setShowBench] = useState(false);
   const [autoKey, setAutoKey] = useState('');
 
@@ -53,12 +53,12 @@ export function ProScout({ matchId }: { matchId: number }) {
   useEffect(() => {
     if (d.auto && d.editId == null) {
       // Die Vorwahl passt nicht mehr: andere Aufschlägerin (Wechsel) oder kein frischer eigener Aufschlag.
-      if (fresh && d.playerId !== serverId) { setAutoKey(autoNow); setD({ ...d, playerId: serverId }); return; }
+      if (fresh && d.playerId !== serverId) { setAutoKey(autoNow); setD({ ...d, playerId: serverId, kind: lastKind(serverId, 'srv') }); return; }
       if (!fresh && !d.result) { setD(EMPTY); return; }
     }
     if (!fresh || autoKey === autoNow || !blank) return;
     setAutoKey(autoNow);
-    setD({ ...EMPTY, playerId: serverId, element: 'srv', steps: ['player', 'element'], auto: true });
+    setD({ ...EMPTY, playerId: serverId, element: 'srv', kind: lastKind(serverId, 'srv'), steps: ['player', 'element'], auto: true });
   }, [fresh, autoNow, autoKey, blank, d.auto, d.playerId, d.result]);
 
   // Speichern, sobald alles Nötige gewählt ist.
@@ -72,9 +72,10 @@ export function ProScout({ matchId }: { matchId: number }) {
 
   async function commit(x: Draft) {
     const bo = x.element === 'att' && x.result === 'K' && x.blockOut ? true : undefined;
-    const base = { playerId: x.playerId === 'opp' ? null : (x.playerId as number), element: x.element!, result: x.result!, pos: x.pos, to: bo ? undefined : x.to, bo };
+    const kind = (x.element === 'srv' || x.element === 'att') && x.kind ? x.kind : undefined;
+    const base = { playerId: x.playerId === 'opp' ? null : (x.playerId as number), element: x.element!, result: x.result!, pos: x.pos, to: bo ? undefined : x.to, bo, kind };
     if (x.editId != null) {
-      await db.actions.update(x.editId, { ...base, pos: base.pos ?? undefined, to: base.to ?? undefined, bo: base.bo });
+      await db.actions.update(x.editId, { ...base, pos: base.pos ?? undefined, to: base.to ?? undefined, bo: base.bo, kind: base.kind });
       toast('Korrigiert');
     } else {
       const last = actions[actions.length - 1];
@@ -83,8 +84,11 @@ export function ProScout({ matchId }: { matchId: number }) {
     setD(EMPTY);
   }
 
-  const pickPlayer = (id: number) => setD({ ...d, auto: false, dirty: true, playerId: id, element: d.element === 'opp' ? null : d.element, result: d.element === 'opp' ? null : d.result, steps: d.element === 'opp' ? ['player'] : push(d.steps, 'player') });
-  const pickElement = (k: ElementKey) => setD({ ...d, auto: false, dirty: true, playerId: d.playerId === 'opp' ? null : d.playerId, element: k, result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, steps: push(d.playerId === 'opp' ? [] : d.steps, 'element', ['result', 'pos', 'to', 'noZone', 'blockOut']) });
+  /** Zuletzt verwendete Art dieser Person (Aufschlag macht meist jede immer gleich). */
+  const lastKind = (pid: number | undefined, el: 'srv' | 'att') => el === 'srv' && pid != null ? [...actions].reverse().find((a) => a.playerId === pid && a.element === 'srv' && a.kind)?.kind : undefined;
+  const pickKind = (k: string) => setD({ ...d, dirty: true, kind: d.kind === k ? undefined : k, steps: d.kind === k ? (d.steps ?? []).filter((s) => s !== 'kind') : push(d.steps, 'kind') });
+  const pickPlayer = (id: number) => setD({ ...d, auto: false, dirty: true, kind: d.element === 'srv' && !(d.steps ?? []).includes('kind') ? lastKind(id, 'srv') : d.kind, playerId: id, element: d.element === 'opp' ? null : d.element, result: d.element === 'opp' ? null : d.result, steps: d.element === 'opp' ? ['player'] : push(d.steps, 'player') });
+  const pickElement = (k: ElementKey) => setD({ ...d, auto: false, dirty: true, playerId: d.playerId === 'opp' ? null : d.playerId, element: k, result: null, pos: undefined, to: undefined, noZone: false, blockOut: false, kind: k === 'srv' || k === 'att' ? lastKind(typeof d.playerId === 'number' ? d.playerId : undefined, k) : undefined, steps: push(d.playerId === 'opp' ? [] : d.steps, 'element', ['result', 'pos', 'to', 'noZone', 'blockOut', 'kind']) });
   const pickResult = (r: string) => setD({ ...d, dirty: true, result: r, ...(r !== 'K' ? { blockOut: false } : {}), ...(noTarget(d.element, r) ? { to: undefined, noZone: false } : {}), steps: push(d.steps, 'result', r !== 'K' ? ['blockOut'] : []) });
   const pickBlockOut = () => setD({ ...d, dirty: true, blockOut: true, noZone: false, to: undefined, steps: push(d.steps, 'blockOut', ['to', 'noZone']) });
   const pickPos = (z: number) => setD({ ...d, dirty: true, pos: z, steps: push(d.steps, 'pos') });
@@ -106,13 +110,13 @@ export function ProScout({ matchId }: { matchId: number }) {
     const last = setActions[setActions.length - 1];
     if (!last) return;
     setAutoKey(''); // der zurückgenommene Ballwechsel darf später wieder vorwählen
-    if (last.element === 'sub') { await db.actions.delete(last.id!); toast('Wechsel zurückgenommen'); return; }
+    if (last.element === 'sub' || last.element === 'tmo') { await db.actions.delete(last.id!); toast(last.element === 'sub' ? 'Wechsel zurückgenommen' : 'Auszeit zurückgenommen'); return; }
     // Erst die Eingabe setzen, dann löschen. Sonst räumt die Vorwahl der Aufschlägerin die zurückgeholte Aktion wieder weg.
     setD(stepBack(draftFrom(last, true)));
     await db.actions.delete(last.id!);
     toast(`Zurückgeholt: ${describeAction(last, pmap.get(last.playerId!))}`);
   };
-  const startEdit = (a: Action) => { if (a.element !== 'sub') setD(draftFrom(a, true, a.id)); };
+  const startEdit = (a: Action) => { if (a.element !== 'sub' && a.element !== 'tmo') setD(draftFrom(a, true, a.id)); };
   const deleteEdit = async () => {
     if (d.editId == null) return;
     await db.actions.delete(d.editId);
@@ -167,6 +171,7 @@ export function ProScout({ matchId }: { matchId: number }) {
             ))}
           </div>
         </div>
+        <button class="btn" onClick={() => setDlg('tmo')} disabled={!st.ready}>Auszeit</button>
         <button class="btn" onClick={() => setDlg('sub')} disabled={!st.ready}>Wechsel</button>
         <button class="btn" onClick={() => setDlg('hist')}>Verlauf</button>
         <button class="btn" onClick={undo} disabled={(draftEmpty || onlyAuto) && !setActions.length}>↶ Schritt zurück</button>
@@ -240,8 +245,13 @@ export function ProScout({ matchId }: { matchId: number }) {
           )}
           <div class="picked">
             {d.playerId === 'opp' ? <span class="t">Gegner</span>
-              : picked ? <><span class="nr">{picked.number ?? ''}</span><span class="t">{picked.name}{el ? ` · ${el.label}` : ''}</span></>
+              : picked ? <><span class="nr">{picked.number ?? ''}</span><span class="t">{picked.name}{el && d.element !== 'srv' && d.element !== 'att' ? ` · ${el.label}` : ''}</span></>
               : <span class="ph">{hint}</span>}
+            {(d.element === 'srv' || d.element === 'att') && d.playerId !== 'opp' && (
+              <span class="kinds" role="group" aria-label="Art">
+                {(d.element === 'srv' ? SRV_KINDS : ATT_KINDS).map((k) => <button class={d.kind === k.key ? 'on' : ''} data-kind={k.key} onClick={() => pickKind(k.key)}>{k.short ?? k.label}</button>)}
+              </span>
+            )}
           </div>
           <div class="egrid">
             {visible.map((e) => (
@@ -251,7 +261,7 @@ export function ProScout({ matchId }: { matchId: number }) {
             ))}
           </div>
           {el && (
-            <div class="rlist two">
+            <div class={`rlist ${el.results.filter((r) => !r.legacy).length > 4 ? 'three' : 'two'}`}>
               {el.results.filter((r) => !r.legacy || d.result === r.key).map((r) => (
                 <button class={`rbtn ${r.tone} ${d.result === r.key ? 'on' : ''}`} onClick={() => pickResult(r.key)}>{el.key === 'opp' && r.key === 'F' ? 'Fehler' : r.label}</button>
               ))}
@@ -289,12 +299,34 @@ export function ProScout({ matchId }: { matchId: number }) {
       </div>
 
       {dlg === 'lineup' && <LineupDialog match={match} set={setInfo} players={players} onClose={() => setDlg(null)} />}
-      {dlg === 'sub' && <SubDialog onCourt={cur.slots.map((id) => pmap.get(id)!).filter(Boolean)} bench={bench} onClose={() => setDlg(null)} onSave={async (outId, inId) => {
+      {dlg === 'sub' && <SubDialog onCourt={cur.slots.map((id) => pmap.get(id)!).filter(Boolean)} bench={bench} setterId={st.setterId} onClose={() => setDlg(null)} onSave={async (outId, inId, role) => {
         const last = actions[actions.length - 1];
-        await db.actions.add({ matchId, set: setNr, seq: (last?.seq ?? 0) + 1, ts: Date.now(), playerId: inId, out: outId, element: 'sub', result: 'IN', vt: videoTime() });
-        toast(`Wechsel: ${pmap.get(inId)?.name} für ${pmap.get(outId)?.name}`);
+        await db.actions.add({ matchId, set: setNr, seq: (last?.seq ?? 0) + 1, ts: Date.now(), playerId: inId, out: outId, element: 'sub', result: 'IN', role, vt: videoTime() });
+        toast(`Wechsel: ${pmap.get(inId)?.name} für ${pmap.get(outId)?.name}${role ? ` (als ${role})` : ''}`);
         setDlg(null);
       }} />}
+      {dlg === 'tmo' && (() => {
+        const n = (side: 'US' | 'THEM') => setActions.filter((a) => a.element === 'tmo' && a.result === side).length;
+        const add = async (side: 'US' | 'THEM') => {
+          const last = actions[actions.length - 1];
+          await db.actions.add({ matchId, set: setNr, seq: (last?.seq ?? 0) + 1, ts: Date.now(), playerId: null, element: 'tmo', result: side, vt: videoTime() });
+          toast(`Auszeit ${side === 'US' ? 'wir' : 'Gegner'} bei ${score[0]}:${score[1]}`);
+          setDlg(null);
+        };
+        return (
+          <div class="overlay" onClick={(e) => e.target === e.currentTarget && setDlg(null)}>
+            <div class="dialog stack" role="dialog" aria-modal="true" aria-label="Auszeit">
+              <h2>Auszeit bei {score[0]}:{score[1]}</h2>
+              <div class="row" style={{ gap: 10 }}>
+                <button class="btn big" style={{ flex: 1 }} data-tmo="US" onClick={() => add('US')}>Wir <span class="muted small">({n('US')} von 2)</span></button>
+                <button class="btn big" style={{ flex: 1 }} data-tmo="THEM" onClick={() => add('THEM')}>Gegner <span class="muted small">({n('THEM')} von 2)</span></button>
+              </div>
+              <p class="small muted" style={{ margin: 0 }}>Die Auswertung zeigt später, wie es nach jeder Auszeit weiterging.</p>
+              <div class="row" style={{ justifyContent: 'flex-end' }}><button class="btn ghost" onClick={() => setDlg(null)}>Abbrechen</button></div>
+            </div>
+          </div>
+        );
+      })()}
       {dlg === 'end' && <EndSetDialog match={match} setActions={setActions} onClose={() => setDlg(null)} />}
       {dlg === 'hist' && (
         <div class="overlay" style={{ background: 'rgba(8,10,14,.35)' }} onClick={(e) => e.target === e.currentTarget && setDlg(null)}>
@@ -390,7 +422,7 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
         setSlots(n);
       }}>
         <option value="">wählen</option>
-        {players.map((p) => <option value={p.id}>{p.number != null ? `${p.number} ` : ''}{p.name}{p.position ? ` (${p.position})` : ''}</option>)}
+        {players.map((p) => <option value={p.id}>{p.number != null ? `${p.number} ` : ''}{p.name}{positionsOf(p).length ? ` (${positionsOf(p).join(', ')})` : ''}</option>)}
       </select>
     </label>
   );
@@ -445,9 +477,18 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
   );
 }
 
-function SubDialog({ onCourt, bench, onClose, onSave }: { onCourt: Player[]; bench: Player[]; onClose: () => void; onSave: (outId: number, inId: number) => void }) {
+function SubDialog({ onCourt, bench, setterId, onClose, onSave }: { onCourt: Player[]; bench: Player[]; setterId?: number; onClose: () => void; onSave: (outId: number, inId: number, role?: Position) => void }) {
   const [out, setOut] = useState<number | null>(null);
   const [inn, setIn] = useState<number | null>(null);
+  const [roleSel, setRole] = useState<Position | null>(null);
+  const inP = bench.find((p) => p.id === inn);
+  const outP = onCourt.find((p) => p.id === out);
+  const roles: Position[] = positionsOf(inP).filter((r) => r !== 'Libero');
+  // Vorschlag: geht die Zuspielerin raus, übernimmt die Neue das Zuspiel (falls möglich), sonst die Position der Person, die rausgeht.
+  const suggested: Position | undefined = roles.length < 2 ? undefined
+    : out === setterId && roles.includes('Zuspiel') ? 'Zuspiel'
+    : outP?.position && roles.includes(outP.position) ? outP.position : roles[0];
+  const role = roles.length < 2 ? undefined : roleSel && roles.includes(roleSel) ? roleSel : suggested;
   return (
     <div class="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="dialog stack" role="dialog" aria-modal="true">
@@ -459,10 +500,16 @@ function SubDialog({ onCourt, bench, onClose, onSave }: { onCourt: Player[]; ben
           <div class="row">{bench.map((p) => <button class={`chip ${inn === p.id ? 'on' : ''}`} onClick={() => setIn(p.id!)}>{p.number != null && <b>{p.number}</b>} {p.name}</button>)}</div>
           {!bench.length && <span class="small muted">Niemand auf der Bank.</span>}
         </div>
+        {roles.length > 1 && (
+          <div class="field"><span>Was spielt {inP?.name} jetzt?</span>
+            <div class="row">{roles.map((r) => <button class={`chip ${role === r ? 'on' : ''}`} data-role={r} onClick={() => setRole(r)}>{r}</button>)}</div>
+            {role === 'Zuspiel' && <span class="small muted">Die Läufer werden ab jetzt nach {inP?.name} gezählt.</span>}
+          </div>
+        )}
         <p class="small muted" style={{ margin: 0 }}>Libero-Wechsel musst du nicht eintragen. Die Libero tippst du beim Erfassen einfach direkt an.</p>
         <div class="row" style={{ justifyContent: 'flex-end' }}>
           <button class="btn ghost" onClick={onClose}>Abbrechen</button>
-          <button class="btn primary" disabled={out == null || inn == null} onClick={() => onSave(out!, inn!)}>Wechsel speichern</button>
+          <button class="btn primary" disabled={out == null || inn == null} onClick={() => onSave(out!, inn!, role)}>Wechsel speichern</button>
         </div>
       </div>
     </div>
