@@ -25,7 +25,7 @@ const p = (h: string, long: string, a: (s: PlayerStats) => number, b: (s: Player
 const G = {
   ges: { key: 'ges', label: 'Gesamt', cols: [n('Pkt', 'Punkte', (s) => s.points), n('Fehl.', 'Fehler', (s) => s.errors), { h: 'Bil.', long: 'Bilanz', v: (s) => ({ sgn: s.balance }) }] },
   attShort: { key: 'att', label: 'Angriff', cols: [n('Ges.', 'Angriffe', (s) => s.att), n('Pkt', 'Angriff Punkt', (s) => s.attK), n('geb.', 'Angriff geblockt', (s) => s.attB), n('Fehl.', 'Angriff Fehler', (s) => s.attE), p('Kill', 'Kill-Quote', (s) => s.attK, (s) => s.att), p('Eff.', 'Effizienz', (s) => s.attK - s.attE - s.attB, (s) => s.att)] },
-  att: { key: 'att', label: 'Angriff', cols: [n('Ges.', 'Angriffe', (s) => s.att), n('Pkt', 'Angriff Punkt', (s) => s.attK), n('B-Aus', 'davon Block-Aus', (s) => s.attBo), n('weiter', 'Angriff im Spiel', (s) => s.attN), n('geb.', 'Angriff geblockt', (s) => s.attB), n('Fehl.', 'Angriff Fehler', (s) => s.attE), p('Kill', 'Kill-Quote', (s) => s.attK, (s) => s.att), p('Eff.', 'Effizienz', (s) => s.attK - s.attE - s.attB, (s) => s.att)] },
+  att: { key: 'att', label: 'Angriff', cols: [n('Ges.', 'Angriffe', (s) => s.att), n('Pkt', 'Angriff Punkt', (s) => s.attK), n('B-Aus', 'davon Block-Aus', (s) => s.attBo), n('weiter', 'Angriff im Spiel', (s) => s.attN), n('Freeb.', 'Freeball (nur rübergespielt)', (s) => s.attF), n('geb.', 'Angriff geblockt', (s) => s.attB), n('Fehl.', 'Angriff Fehler', (s) => s.attE), p('Kill', 'Kill-Quote', (s) => s.attK, (s) => s.att), p('Eff.', 'Effizienz', (s) => s.attK - s.attE - s.attB, (s) => s.att)] },
   srvShort: { key: 'srv', label: 'Aufschlag', cols: [n('Ges.', 'Aufschläge', (s) => s.srv), n('Ass', 'Ass', (s) => s.srvA), n('Fehl.', 'Aufschlag Fehler', (s) => s.srvE)] },
   srv: { key: 'srv', label: 'Aufschlag', cols: [n('Ges.', 'Aufschläge', (s) => s.srv), n('Ass', 'Ass', (s) => s.srvA), n('gut', 'Aufschlag gut', (s) => s.srvG), n('ok', 'Aufschlag ok', (s) => s.srvO), n('schl.', 'Aufschlag schlecht', (s) => s.srvS), n('Fehl.', 'Aufschlag Fehler', (s) => s.srvE), p('Druck', 'Aufschlagdruck', (s) => s.srvA + s.srvG, (s) => s.srv)] },
   recShort: { key: 'rec', label: 'Annahme', cols: [n('Ges.', 'Annahmen', (s) => s.rec), p('pos.', 'Annahme positiv', (s) => s.recP + s.recG, (s) => s.rec), n('Fehl.', 'Annahme Fehler', (s) => s.recE)] },
@@ -58,6 +58,6 @@ export function fmtVal(v: Val): string {
 /** Erklärung der Abkürzungen unter der Tabelle. */
 export function legendText(profi: boolean): string {
   return 'Pkt = Punkte, Fehl. = Fehler, Bil. = Bilanz, Ges. = gesamt, geb. = geblockt, pos. = positiv (perfekt + gut).'
-    + (profi ? ' B-Aus = Punkt über den Block ins Aus (zählt schon bei Pkt), weiter = Angriff im Spiel, schl. = schlecht, perf. = perfekt, eing. = eingeschränkt, n. a. = nicht angreifbar, unh. = unhaltbar. Druck = (Ass + gut) / Aufschläge.' : '')
+    + (profi ? ' B-Aus = Punkt über den Block ins Aus (zählt schon bei Pkt), weiter = Angriff im Spiel, Freeb. = Freeball (nur rübergespielt, zählt nicht als Angriff), schl. = schlecht, perf. = perfekt, eing. = eingeschränkt, n. a. = nicht angreifbar, unh. = unhaltbar. Druck = (Ass + gut) / Aufschläge.' : '')
     + ' Kill = Angriffspunkte / Angriffe. Eff. = (Punkte minus Fehler minus geblockt) / Angriffe.';
 }

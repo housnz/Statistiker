@@ -253,7 +253,7 @@ export function Scout({ matchId }: { matchId: number }) {
 
           {el && (
             <div class={`rlist ${profi && el.zones?.to && el.positions ? 'two' : ''}`}>
-              {el.results.map((r) => (
+              {el.results.filter((r) => !r.legacy || d.result === r.key).map((r) => (
                 <button class={`rbtn ${r.tone} ${d.result === r.key ? 'on' : ''}`} onClick={() => pickResult(r.key)}>
                   {el.key === 'opp' && r.key === 'F' ? 'Fehler ohne Zutun' : r.label}
                 </button>

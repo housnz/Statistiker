@@ -193,7 +193,7 @@ export function Report({ matchId }: { matchId: number }) {
           <h2>So wurde gezählt</h2>
           <p>
             Punkte = Angriffspunkte + Asse + Blockpunkte. Fehler = Angriff (Fehler und geblockt) + Aufschlagfehler + Annahmefehler + Blockfehler + sonstige Fehler{match.mode === 'profi' ? ' + Zuspielfehler + vermeidbare Abwehrfehler' : ''}. Bilanz = Punkte minus Fehler.
-            Kill-Quote = Angriffspunkte / Angriffe. Effizienz = (Punkte minus Fehler minus geblockt) / Angriffe. Annahme positiv = perfekt + gut.
+            Kill-Quote = Angriffspunkte / Angriffe. Freeballs (Ball nur rübergespielt) zählen nicht als Angriff. Effizienz = (Punkte minus Fehler minus geblockt) / Angriffe. Annahme positiv = perfekt + gut.
           </p>
         </section>
       </div>

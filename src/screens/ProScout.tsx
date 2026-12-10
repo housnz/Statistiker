@@ -183,7 +183,9 @@ export function ProScout({ matchId }: { matchId: number }) {
             <span class="rinfo">
               <span class="pill">Ballwechsel {cur.nr}</span>
               <span class="pill">{cur.server === 'us' ? 'Wir schlagen auf' : 'Gegner schlägt auf'}</span>
-              <span class="pill strong">Läufer {cur.rot || '?'}</span>
+              {st.ready && !cur.rot
+                ? <button class="pill warn" data-testid="rot-unknown" onClick={() => setDlg('lineup')}>Läufer unbekannt: Zuspieler wählen</button>
+                : <span class="pill strong">Läufer {cur.rot || '?'}</span>}
               <button class="btn" onClick={() => setDlg('lineup')}>Aufstellung</button>
             </span>
           </div>
@@ -250,7 +252,7 @@ export function ProScout({ matchId }: { matchId: number }) {
           </div>
           {el && (
             <div class="rlist two">
-              {el.results.map((r) => (
+              {el.results.filter((r) => !r.legacy || d.result === r.key).map((r) => (
                 <button class={`rbtn ${r.tone} ${d.result === r.key ? 'on' : ''}`} onClick={() => pickResult(r.key)}>{el.key === 'opp' && r.key === 'F' ? 'Fehler' : r.label}</button>
               ))}
             </div>
@@ -357,6 +359,7 @@ function MiniSheet({ players, top, actions, visible }: { players: Player[]; top:
 }
 
 function LineupDialog({ match, set, players, onClose }: { match: Match; set?: SetInfo; players: Player[]; onClose: () => void }) {
+  const SETTER = words().one === 'Spieler' ? 'Zuspieler' : 'Zuspielerin';
   const prev = match.sets.filter((s) => s.nr < match.currentSet && s.lineup?.length === 6).pop();
   const [slots, setSlots] = useState<(number | null)[]>(set?.lineup ?? prev?.lineup ?? [null, null, null, null, null, null]);
   const [libsState, setLibs] = useState<number[] | null>(set?.liberos ?? prev?.liberos ?? null);
@@ -367,7 +370,7 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
   const autoSetter = setterOf({ nr: 0, final: null, lineup: chosen }, pmap);
   const [setter, setSetter] = useState<number | undefined>(set?.setterId);
   const setterId = setter != null && chosen.includes(setter) ? setter : autoSetter;
-  const valid = chosen.length === 6 && new Set(chosen).size === 6 && !!first;
+  const valid = chosen.length === 6 && new Set(chosen).size === 6 && !!first && setterId != null;
   // Ganze Aufstellung um eine Position drehen. Vor = wie im Spiel nach einem Sideout (II rückt auf I).
   const turn = (dir: 1 | -1) => setSlots(dir === 1 ? [...slots.slice(1), slots[0]] : [slots[5], ...slots.slice(0, 5)]);
   const laeufer = setterId != null && slots.includes(setterId) ? slots.indexOf(setterId) + 1 : null;
@@ -418,11 +421,12 @@ function LineupDialog({ match, set, players, onClose }: { match: Match; set?: Se
           </div>
         </div>
         <div class="field">
-          <span>Zuspielerin für die Läufer</span>
+          <span>{SETTER} für die Läufer</span>
           <select id="setter" value={setterId ?? ''} onChange={(e) => setSetter(Number((e.target as HTMLSelectElement).value) || undefined)}>
             <option value="">wählen</option>
             {chosen.map((id) => <option value={id}>{pmap.get(id)?.name}</option>)}
           </select>
+          {chosen.length === 6 && setterId == null && <span class="small" style={{ color: 'var(--bad)' }} data-testid="setter-missing">Bitte wählen: Ohne {SETTER} kann die App die Läufer nicht bestimmen. Wird später gewechselt, über „Wechsel“ eintragen, dann wandert der Läufer mit.</span>}
         </div>
         <div class="field">
           <span>Wer schlägt zuerst auf?</span>

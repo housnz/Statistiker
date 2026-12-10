@@ -88,6 +88,7 @@ export interface ResultDef {
   label: string;
   effect: Effect;
   tone: 'good' | 'ok' | 'mid' | 'low' | 'bad'; // nur für Button-Farben
+  legacy?: boolean; // kein Eingabeknopf mehr, nur für ältere Daten
 }
 
 export interface ElementDef {
@@ -111,6 +112,8 @@ export const ELEMENTS: ElementDef[] = [
     results: [
       { key: 'K', label: 'Punkt', effect: 'point', tone: 'good' },
       { key: 'N', label: 'im Spiel', effect: 'none', tone: 'mid' },
+      // Freeball: Ball nur rübergespielt, kein echter Angriff. Zählt nicht als Angriff, braucht keine Zielzone.
+      { key: 'F', label: 'Freeball', effect: 'none', tone: 'low' },
       { key: 'B', label: 'geblockt', effect: 'error', tone: 'low' },
       { key: 'E', label: 'Fehler', effect: 'error', tone: 'bad' },
     ],
@@ -153,8 +156,8 @@ export const ELEMENTS: ElementDef[] = [
       { key: 'O', label: 'ok', effect: 'none', tone: 'mid' },
       // Vermeidbar: Ballkontrolle, Absprache. Zählt als eigener Fehler.
       { key: 'E', label: 'Fehler (vermeidbar)', effect: 'error', tone: 'bad' },
-      // Gut erzielter Gegnerpunkt, nicht zu halten. Kein eigener Fehler.
-      { key: 'U', label: 'Gegner punktet (unhaltbar)', effect: 'opppoint', tone: 'mid' },
+      // Früher: gut erzielter Gegnerpunkt, nicht zu halten. Seit 12.2026 kein Knopf mehr (subjektiv), dafür „Gegner punktet“.
+      { key: 'U', label: 'Gegner punktet (unhaltbar)', effect: 'opppoint', tone: 'mid', legacy: true },
     ],
   },
   {
@@ -231,14 +234,14 @@ export function describeAction(a: Action, p?: Player): string {
 
 /** Braucht dieses Ergebnis keine Zielzone? Aufschlagfehler, Angriffsfehler (Aus, Netz) und geblockte Angriffe landen nicht im Gegnerfeld. */
 export function noTarget(element: ElementKey | null | undefined, result: string | null | undefined): boolean {
-  return (element === 'srv' && result === 'E') || (element === 'att' && (result === 'E' || result === 'B'));
+  return (element === 'srv' && result === 'E') || (element === 'att' && (result === 'E' || result === 'B' || result === 'F'));
 }
 
 /** Zuspielverteilung aus den Angriffspositionen. */
 export function distribution(actions: Action[]) {
   const d = { p4: 0, p3: 0, p2: 0, back: 0, total: 0 };
   for (const a of actions) {
-    if (a.element !== 'att' || !a.pos) continue;
+    if (a.element !== 'att' || !a.pos || a.result === 'F') continue;
     d.total++;
     if (a.pos === 4) d.p4++;
     else if (a.pos === 3) d.p3++;

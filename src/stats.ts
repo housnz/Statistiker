@@ -3,7 +3,7 @@ import { Action, effectOf, liveScore } from './model';
 
 export interface PlayerStats {
   points: number; errors: number; balance: number;
-  att: number; attK: number; attN: number; attB: number; attE: number; attBo: number;
+  att: number; attK: number; attN: number; attB: number; attE: number; attBo: number; attF: number;
   srv: number; srvA: number; srvG: number; srvO: number; srvS: number; srvE: number;
   rec: number; recP: number; recG: number; recO: number; recS: number; recE: number;
   blkK: number; blkT: number; blkE: number;
@@ -15,7 +15,7 @@ export interface PlayerStats {
 export function emptyStats(): PlayerStats {
   return {
     points: 0, errors: 0, balance: 0,
-    att: 0, attK: 0, attN: 0, attB: 0, attE: 0, attBo: 0,
+    att: 0, attK: 0, attN: 0, attB: 0, attE: 0, attBo: 0, attF: 0,
     srv: 0, srvA: 0, srvG: 0, srvO: 0, srvS: 0, srvE: 0,
     rec: 0, recP: 0, recG: 0, recO: 0, recS: 0, recE: 0,
     blkK: 0, blkT: 0, blkE: 0,
@@ -26,7 +26,7 @@ export function emptyStats(): PlayerStats {
 }
 
 const FIELD: Record<string, Record<string, keyof PlayerStats>> = {
-  att: { K: 'attK', N: 'attN', B: 'attB', E: 'attE' },
+  att: { K: 'attK', N: 'attN', B: 'attB', E: 'attE', F: 'attF' },
   srv: { A: 'srvA', G: 'srvG', O: 'srvO', S: 'srvS', E: 'srvE' },
   rec: { P: 'recP', G: 'recG', O: 'recO', S: 'recS', E: 'recE' },
   blk: { K: 'blkK', T: 'blkT', E: 'blkE' },
@@ -40,7 +40,8 @@ export function addAction(s: PlayerStats, a: Action) {
   if (!f) return;
   s[f]++;
   if (a.element === 'att' && a.result === 'K' && a.bo) s.attBo++; // Punkt über den Block ins Aus
-  if (a.element === 'att' || a.element === 'srv' || a.element === 'rec' || a.element === 'set' || a.element === 'dig') {
+  const freeball = a.element === 'att' && a.result === 'F'; // zählt nicht als Angriff
+  if (!freeball && (a.element === 'att' || a.element === 'srv' || a.element === 'rec' || a.element === 'set' || a.element === 'dig')) {
     s[a.element]++;
   }
   const e = effectOf(a);

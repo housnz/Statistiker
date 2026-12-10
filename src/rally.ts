@@ -139,6 +139,7 @@ export function proStats(sets: SetInfo[], actions: Action[], players: Map<number
         if (a.element === 'rec') { afterRec = true; recGood = a.result === 'P' || a.result === 'G'; firstAttack = true; continue; }
         if (a.element === 'dig' || a.element === 'blk') { afterRec = false; continue; }
         if (a.element !== 'att') continue;
+        if (a.result === 'F') { firstAttack = false; afterRec = false; continue; } // Freeball ist kein Angriff
         const bucketAtt = afterRec && firstAttack ? st.attAfterRec : st.attTransition;
         bucketAtt.all++;
         if (a.result === 'K') bucketAtt.k++;

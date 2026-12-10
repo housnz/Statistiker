@@ -48,6 +48,9 @@ Stand 9. November 2026, erster Prototyp.
 - **Block-Aus** (29.11.2026, Momo): eigener Knopf beim Angriffspunkt, neben „ohne Zone“ direkt über den Zonen. Für Punkte, bei denen der Ball über den Gegnerblock ins Aus geht. Zählt als Angriffspunkt, ohne Zielzone, eigene Spalte „B-Aus“ in „Alle Werte“ (Profi) und Hinweis bei den Zielzonen. „ohne Zone“ bleibt für Angriffe, deren Ziel man nicht sieht.
 - **Keine Zielzone bei Angriff Fehler und geblockt** (29.11.2026): Diese Bälle landen nicht im Gegnerfeld, die App speichert nach der Angriffsposition sofort (wie beim Aufschlagfehler).
 - **Schritt zurück im Profi** (29.11.2026, Fehlerkorrektur): Nach einem eigenen Punkt hat die Vorwahl der Aufschlägerin die zurückgeholte letzte Aktion sofort wieder verworfen. Jetzt bleibt sie stehen.
+- **Zuspieler ist Pflicht** (10.12.2026, Momo, nach dem Spiel vom 06.12.): Die Aufstellung lässt sich nur mit gewähltem Zuspieler speichern, sonst kennt die App keine Läufer. Fehlt er bei älteren Spielen, zeigt die Erfassung „Läufer unbekannt: Zuspieler wählen“ und öffnet per Tipp die Aufstellung. Spätere Zuspieler über „Wechsel“ eintragen, dann wandert der Läufer mit.
+- **Freeball** (10.12.2026, Momo): eigenes Ergebnis beim Angriff für Bälle, die nur rübergespielt werden. Zählt nicht als Angriff (nicht in Kill-Quote und Effizienz), braucht keine Zielzone, eigene Spalte „Freeb.“ im Profi.
+- **„Unhaltbar“ in der Abwehr gestrichen** (10.12.2026, Momo): war subjektiv und hat die Statistik verzerrt. Unhaltbare Bälle über „Gegner punktet“ erfassen. Ältere Einträge bleiben erhalten und werden weiter angezeigt.
 - **Veröffentlichung:** GitHub Pages über GitHub Actions (`.github/workflows/pages.yml`), baut bei jeder Änderung auf `main` neu.
 
 ## Nächste Schritte

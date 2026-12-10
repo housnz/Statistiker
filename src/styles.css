@@ -276,6 +276,7 @@ table.data th.grp { text-align: center; border-bottom: 1px solid var(--ink); }
 .rinfo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pill { font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 8px; background: var(--paper2); border: 1px solid var(--rule); white-space: nowrap; }
 .pill.strong { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.pill.warn { background: color-mix(in srgb, var(--bad) 10%, var(--paper)); color: var(--bad); border-color: var(--bad); }
 .pmain { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .vwrap video { flex: 1; min-height: 0; width: 100%; background: #000; border-radius: 10px; object-fit: contain; }
